@@ -150,13 +150,14 @@ var Admin = (function () {
   function statsHTML(t, counts) {
     counts = counts || {};
     function N(k, alt) { return typeof counts[k] === 'number' ? counts[k] : alt; }
-    var nP = N('지문', t.p.N), nK = N('핵심', t.k.N), nW = N('서술형', t.w.N), nG = N('어법', t.g.N), nV = N('단어', t.v.N);
+    var nP = N('지문', t.p.N), nK = N('핵심', t.k.N), nW = N('서술형', t.w.N), nG = N('어법', t.g.N), nV = N('단어', t.v.N), nD = N('동형', t.d.N);
     return '<dl class="stats">' +
       (nP ? cell('p', '지문 다 봄', t.p.done + '/' + nP, { n: t.p.done, total: nP }) : '') +
       (nK ? cell('k', '핵심 외움', t.k.done + '/' + nK, { n: t.k.done, total: nK }) : '') +
       (nW ? cell('w', '서술형', '맞음 ' + t.w.ok + ' · 다시 ' + t.w.re + ' / ' + nW, { ok: t.w.ok, re: t.w.re, total: nW }) : '') +
       (nG ? cell('g', '어법', '알겠음 ' + t.g.ok + ' · 다시 ' + t.g.re + ' / ' + nG, { ok: t.g.ok, re: t.g.re, total: nG }) : '') +
       (nV ? cell('v', '단어', '알아요 ' + t.v.ok + ' · 다시 ' + t.v.re + ' / ' + nV, { ok: t.v.ok, re: t.v.re, total: nV }) : '') +
+      (nD ? cell('d', '동형', '알겠음 ' + t.d.ok + ' · 다시 ' + t.d.re + ' / ' + nD, { ok: t.d.ok, re: t.d.re, total: nD }) : '') +   // 0.15.0
       '</dl>';
   }
   function seenHTML(s) {
@@ -168,8 +169,8 @@ var Admin = (function () {
      숫자 칸은 과목마다 그 과목 숫자로 따로 줄 세운다. 학습시간은 학생 관리가 받는 study_sec 를 쓴다 */
   var 현황정렬칸 = [['', '이름순'], ['seen', '최근 접속순'], ['seen-old', '오래 안 연 순'],
     ['study', '학습시간 많은 순'], ['study-low', '학습시간 적은 순'], ['join', '최근 가입순'],
-    ['p', '지문 다 봄 많은 순'], ['k', '핵심 외움 많은 순'], ['w', '서술형 맞음 많은 순'], ['g', '어법 알겠음 많은 순'], ['v', '단어 알아요 많은 순']];
-  var 숫자칸 = { p: ['지문', 'done'], k: ['핵심', 'done'], w: ['서술형', 'ok'], g: ['어법', 'ok'], v: ['단어', 'ok'] };
+    ['p', '지문 다 봄 많은 순'], ['k', '핵심 외움 많은 순'], ['w', '서술형 맞음 많은 순'], ['g', '어법 알겠음 많은 순'], ['v', '단어 알아요 많은 순'], ['d', '동형 알겠음 많은 순']];
+  var 숫자칸 = { p: ['지문', 'done'], k: ['핵심', 'done'], w: ['서술형', 'ok'], g: ['어법', 'ok'], v: ['단어', 'ok'], d: ['동형', 'ok'] };
   function boardKinds(parts) {   // 현황판에 칸이 서는 숫자만(statsHTML 과 같은 셈)
     return Object.keys(숫자칸).filter(function (c) {
       return parts.some(function (part) {

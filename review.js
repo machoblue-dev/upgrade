@@ -26,7 +26,10 @@
    · 0.9.0 두 목표(자주 들어오게 · 학습 효과 — 261019 기원T)에 맞춘 다듬기 — 「시험 한눈에」를 따로 떼어 접는다(glanceHTML) ·
      머리 카드에 오늘 · 이번 주 숫자(진도 한 칸의 누른 시각으로 센다) · 다시 볼 것 칩을 「전체」 바로 뒤에 수와 함께 ·
      판정 단추는 어느 탭이든 왼쪽 「다시」 · 오른쪽 「앎」 · 핵심 문장에도 「다시 볼래요」(state re) · 누른 뒤 한 줄 알림(묶음을 다 마침 · 다시 볼 것에서 뺌) ·
-     시험 직전(D-3 ~ D-DAY) 칸 · 시험 끝 칸 · 출제 예상 한 번에 보기(#yesang) · 지문 · 분석 · The Concise 머리의 겹친 작은 제목을 뺐다 */
+     시험 직전(D-3 ~ D-DAY) 칸 · 시험 끝 칸 · 출제 예상 한 번에 보기(#yesang) · 지문 · 분석 · The Concise 머리의 겹친 작은 제목을 뺐다
+   · 0.14.0 책으로 보기 — 판 맨 위 「책」 칸을 books() 가 다듬어 app.js(첫 화면 목록) · pic.js(넘겨 보기)에 넘긴다
+   · 0.15.0 동형 다시 볼 것 — 판 맨 위 「동형」 칸(친 회차 문항 · 해설 면)을 dongs() 가 다듬는다. #d 목록 · #d-<회>-<번호> 문항 화면 ·
+     답 번호는 다시 고르지 않고 까닭 말하기 → 「해설 보기」(pic.js 넘겨 보기) → 다시 / 앎. 틀린 문항은 강사 PC 도구가 진도에 re 로 넣는다 */
 var Review = (function () {
   'use strict';
   var C = null;                                        // 지금 판 문맥 — setup() 이 만든다
@@ -169,6 +172,7 @@ var Review = (function () {
     if (id === 'haeksim') return C.KEYS.map(function (k) { return k.key; });
     if (id === 'seosul') return C.W.map(function (w) { return w.key; });
     if (id === 'eobeop') return C.G.map(function (g) { return g.key; });
+    if (id === 'dong') return dongs().all.map(function (q) { return q.key; });   // 0.15.0 동형 — 탭이 아니라 다시 볼 차례만 같은 셈으로
     return id === 'dan' ? C.UV : [];
   }
   /* 다시 볼 차례 — 「다시」로 고른 지 하루가 지난 것(오늘 고른 것은 내일부터) */
@@ -177,11 +181,12 @@ var Review = (function () {
     tabKeys(id).forEach(function (k) { if (st(k) === 're' && tOf(M[k]) < t0) n++; });
     return n;
   }
-  /* 해 온 것 — 오늘 체크한 수 · 이번 주 공부한 날 · 이 판에서 공부한 날 · 체크한 수(다 봄 · 외움 · 맞음 · 알겠음 · 알아요) */
+  /* 해 온 것 — 오늘 체크한 수 · 이번 주 공부한 날 · 이 판에서 공부한 날 · 체크한 수(다 봄 · 외움 · 맞음 · 알겠음 · 알아요)
+     0.15.0 동형 「알겠어요」도 센다(261113 기원T) — 동형은 탭이 아니라 따로 더한다 */
   function doneStats() {
     var M = marksMap(), now = Date.now(), t0 = dayAt(now), w0 = weekAt(now), days = {}, week = {}, today = 0, done = 0;
-    C.TABS.forEach(function (tb) {
-      tabKeys(tb.id).forEach(function (k) {
+    C.TABS.map(function (tb) { return tb.id; }).concat(['dong']).forEach(function (id) {
+      tabKeys(id).forEach(function (k) {
         var m = M[k], s = st(k);
         if (!s) return;
         var t = tOf(m);
@@ -201,6 +206,8 @@ var Review = (function () {
     if (h.indexOf('a-') === 0) return hasA(C.byId[h.slice(2)]) ? { view: 'a', id: h.slice(2) } : null;   // 지문 분석 보기(0.4.0)
     if (h.indexOf('c-') === 0) return hasC(C.byId[h.slice(2)]) ? { view: 'c', id: h.slice(2) } : null;   // The Concise(0.7.0)
     if (h === 'yesang') return hasY() ? { view: 'y' } : null;                                              // 출제 예상 한 번에 보기(0.9.0)
+    if (h === 'd') return dongs().all.length ? { view: 'd' } : null;                                      // 동형 목록(0.15.0)
+    if (h.indexOf('d-') === 0) { var dq = dongAt(h.slice(2)); return dq ? { view: 'dq', key: dq.key } : null; }   // 동형 문항 화면
     for (var i = 0; i < C.TABS.length; i++) if (C.TABS[i].id === h) return { view: 't', tab: h };
     return null;
   }
@@ -212,10 +219,12 @@ var Review = (function () {
     if (!r) return '';
     if (r.view === 't') return tabName(r.tab);
     if (r.view === 'y') return Y이름;
+    if (r.view === 'd') return D이름;
+    if (r.view === 'dq') { var q = dongs().byKey[r.key]; return D이름 + ' ' + q.round + ' · ' + dNo(q); }
     var p = C.byId[r.id];
     return pLabel(p) + ' — ' + p['제목'] + (r.view === 'a' ? ' · 지문 분석' : r.view === 'c' ? ' · The Concise' : '');
   }
-  function href(h) { return h.indexOf('p-') === 0 || h.indexOf('a-') === 0 || h.indexOf('c-') === 0 ? h.slice(0, 2) + enc(h.slice(2)) : h; }
+  function href(h) { return h.indexOf('p-') === 0 || h.indexOf('a-') === 0 || h.indexOf('c-') === 0 || h.indexOf('d-') === 0 ? h.slice(0, 2) + enc(h.slice(2)) : h; }
 
   function counts() {
     function n(list, keyOf, s) { var c = 0; each(list, function (x) { if (st(keyOf(x)) === s) c++; }); return c; }
@@ -614,6 +623,165 @@ var Review = (function () {
       '<img data-pic-wait="' + esc(s) + '" alt="그림 풀이 — ' + esc(t) + '" width="' + (+g.w) + '" height="' + (+g.h) + '">' +
       '<span class="pic-wait">그림을 받는 중이에요</span></button>' +
       '<button class="btn pic-full" type="button" data-act="picfull"' + data + '>전체 화면으로 크게 보기</button></div></section>';
+  }
+
+  /* ---------- 0.14.0 책으로 보기 — 판 맨 위 「책」 칸(_도구\폰복습\책칸.py · 완성 PDF 한 면 = 큰 그림 · 작은 그림) ----------
+     모양이 맞는 책 · 면만 넘긴다. 면이 하나도 맞지 않으면 그 책은 안 세운다 */
+  var BOOKID = /^b[0-9a-f]{10}$/;
+  function books() {
+    var list = C && Array.isArray(C.D['책']) ? C.D['책'] : [], out = [], seen = Object.create(null);
+    list.forEach(function (b) {
+      if (!b || typeof b !== 'object' || !BOOKID.test(b.id) || seen[b.id] || typeof b['이름'] !== 'string' || !b['이름'].trim()) return;
+      var pages = (Array.isArray(b['면']) ? b['면'] : []).filter(function (g) {
+        return g && typeof g === 'object' && typeof g.src === 'string' && PICNAME.test(g.src) && +g.w > 0 && +g.h > 0;
+      }).map(function (g) { return { src: g.src, small: picSmall(g), w: +g.w, h: +g.h }; });
+      if (!pages.length) return;
+      seen[b.id] = 1;
+      out.push({ id: b.id, title: b['이름'].trim(), note: typeof b['설명'] === 'string' ? b['설명'].trim() : '', sheet: b['시트'] === true, pages: pages });
+    });
+    return out;
+  }
+
+  /* ---------- 0.15.0 동형 다시 볼 것 — 판 맨 위 「동형」 칸(_도구\폰복습\동형칸.py · 학생이 친 회차만 싣는다) ----------
+     [{회, 이름, 문항: [{key: d:<회>:<번호>, no, 서, 유형, 배점, 제목, 글[{이름, 문단}], 각주, 물음, 덧, 선지, 해설[{src, w, h}]}]}]
+     html 칸은 데이터 모듈이 이미 이스케이프하고 <u> · <b> 만 남긴 시험지 글이다 — 그래도 허락한 태그만 남긴다(safe).
+     모양이 틀린 문항(번호 · 진도 번호 · 선지 수 · 해설 면)은 빼고, 문항이 하나도 안 남은 회차는 안 세운다. 최근 회차가 위 */
+  var D이름 = '동형모의고사';
+  var DNO = /^서?\d{1,3}$/;
+  function dStrs(x) { return Array.isArray(x) ? x.filter(function (v) { return typeof v === 'string' && v.trim(); }) : []; }
+  function dOne(rd, raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var no = typeof raw.no === 'number' ? String(raw.no) : raw.no;
+    if (typeof no !== 'string' || !DNO.test(no) || raw.key !== 'd:' + rd + ':' + no) return null;
+    var text = (Array.isArray(raw['글']) ? raw['글'] : []).filter(function (g) { return g && typeof g === 'object'; })
+      .map(function (g) { return { given: g['이름'] === '주어진 문장', paras: dStrs(g['문단']) }; }).filter(function (g) { return g.paras.length; });
+    var opts = dStrs(raw['선지']);
+    var sol = (Array.isArray(raw['해설']) ? raw['해설'] : []).filter(function (g) {
+      return g && typeof g === 'object' && typeof g.src === 'string' && PICNAME.test(g.src) && +g.w > 0 && +g.h > 0;
+    }).map(function (g) { return { src: g.src, small: g.src, w: +g.w, h: +g.h }; });
+    if (!text.length || (opts.length !== 0 && opts.length !== 5) || !sol.length) return null;
+    var add = [];
+    (Array.isArray(raw['덧']) ? raw['덧'] : []).forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      if (dStrs(x['상자']).length) add.push({ box: dStrs(x['상자']) });
+      else if (typeof x['줄'] === 'string' && x['줄'].trim()) add.push({ line: x['줄'] });
+      else if (typeof x['보기'] === 'string' && x['보기'].trim()) add.push({ bogi: x['보기'] });
+      else if (dStrs(x['조건']).length) add.push({ cond: dStrs(x['조건']) });
+    });
+    var sc = typeof raw['배점'] === 'number' && isFinite(raw['배점']) && raw['배점'] > 0 ? raw['배점'] : 0;
+    return { key: raw.key, round: rd, no: no, seo: no.charAt(0) === '서', type: typeof raw['유형'] === 'string' ? raw['유형'].trim() : '',
+      score: sc, title: typeof raw['제목'] === 'string' ? raw['제목'].trim() : '', text: text, foot: typeof raw['각주'] === 'string' ? raw['각주'].trim() : '',
+      ask: dStrs(raw['물음']), add: add, opts: opts, sol: sol };
+  }
+  function dongs() {
+    if (!C) return { rounds: [], all: [], byKey: Object.create(null) };
+    if (C.DG) return C.DG;
+    var list = Array.isArray(C.D['동형']) ? C.D['동형'] : [], rounds = [], byKey = Object.create(null), seenR = Object.create(null);
+    list.forEach(function (r, i) {
+      if (!r || typeof r !== 'object' || typeof r['회'] !== 'string') return;
+      var rd = r['회'].trim();
+      if (!rd || rd !== r['회'] || rd.length > 20 || /[:\s]/.test(rd) || seenR[rd]) return;
+      var items = [];
+      (Array.isArray(r['문항']) ? r['문항'] : []).forEach(function (raw) {
+        var q = dOne(rd, raw);
+        if (q && !byKey[q.key]) { byKey[q.key] = q; items.push(q); }
+      });
+      if (!items.length) return;
+      seenR[rd] = 1;
+      var m = /\d+/.exec(rd);
+      rounds.push({ name: rd, n: m ? +m[0] : 0, i: i, items: items });
+    });
+    rounds.sort(function (a, b) { return b.n - a.n || a.i - b.i; });   // 최근 회차가 위
+    var all = [];
+    rounds.forEach(function (r) { all.push.apply(all, r.items); });
+    C.DG = { rounds: rounds, all: all, byKey: byKey };
+    return C.DG;
+  }
+  /* 주소 「d-<회>-<번호>」(풀어 둔 글) → 문항. 번호에는 「-」가 없어 맨 뒤 「-」로 가른다 */
+  function dongAt(s) {
+    var i = String(s).lastIndexOf('-');
+    return i > 0 ? dongs().byKey['d:' + s.slice(0, i) + ':' + s.slice(i + 1)] || null : null;
+  }
+  function dHref(q) { return '#d-' + enc(q.round) + '-' + enc(q.no); }
+  function dNo(q) { return q.seo ? '서답형 ' + q.no.slice(1) + '번' : q.no + '번'; }
+  function dScore(q) { return q.score ? String(q.score) + '점' : ''; }
+  /* 목록 줄 지문 제목 — 주제 · 제목 · 요지를 묻는 문항은 제목이 답을 흘려서 안 싣는다(261113 기원T · 「제목영작」 같은 겹친 유형도) */
+  function dTitle(q) { return !!q.title && !/주제|제목|요지/.test(q.type); }
+  /* 첫 화면 줄 · 목록 칩이 쓰는 수 — 판에 동형 칸이 없으면 null */
+  function dongInfo() {
+    var G = dongs();
+    if (!G.all.length) return null;
+    var re = 0;
+    G.all.forEach(function (q) { if (st(q.key) === 're') re++; });
+    return { rounds: G.rounds.length, n: G.all.length, re: re, due: re ? dueCount('dong') : 0 };
+  }
+  function dChip() { return U().f.dong === 're' ? 're' : 'all'; }
+  function dInChip(q, f) { return f !== 're' || st(q.key) === 're'; }
+  function dongHTML() {
+    var G = dongs(), info = dongInfo() || { re: 0 }, f = dChip(), any = false;
+    var h = '<div class="pbar"><a class="back" href="#home">‹ 처음</a><span class="t"></span><span class="nv"></span></div>' +   // 이름은 바로 아래 제목에 있다
+      '<header class="phead"><h2>' + D이름 + '</h2></header>' +
+      '<p class="intro">친 회차의 문항과 해설을 다시 봐요. 틀린 문항은 「다시 볼 것」에 들어 있어요.</p>' +
+      chipsHTML('dong', [['all', '전체'], ['re', '다시 볼 것' + (info.re ? ' ' + info.re : '')]]);
+    G.rounds.forEach(function (r) {
+      var list = r.items.filter(function (q) { return dInChip(q, f); });
+      if (!list.length) return;
+      any = true;
+      var re = r.items.filter(function (q) { return st(q.key) === 're'; }).length;
+      h += '<section class="grp dgrp"><h3 class="grp-h">' + esc(r.name) + '<span>' + r.items.length + '문항' + (re ? ' · 다시 볼 것 ' + re : '') + '</span></h3>';
+      list.forEach(function (q) {
+        var s = okre(st(q.key));
+        h += '<a class="row drow" href="' + dHref(q) + '"><span><span class="row-l">' + dNo(q) + (q.type ? ' · ' + esc(q.type) : '') + '</span>' +
+          (dTitle(q) ? '<span class="row-t">' + esc(q.title) + '</span>' : '') + '</span>' + stateTag(s, '알겠음') + '</a>';
+      });
+      h += '</section>';
+    });
+    if (!any) h += '<p class="empty">' + (f === 're' ? '틀린 문항과 「다시 볼래요」를 누른 문항이 여기에 모여요.' : '문항이 없어요.') + '</p>';
+    return h;
+  }
+  function dongQHTML(key) {
+    var G = dongs(), q = G.byKey[key], f = dChip();
+    var list = G.all.filter(function (x) { return x === q || dInChip(x, f); }), i = list.indexOf(q), prev = list[i - 1], next = list[i + 1];
+    var s = okre(st(q.key));
+    var h = '<div class="pbar"><a class="back" href="#d">‹ 목록</a><span class="t">' + D이름 + ' ' + esc(q.round) + '</span><span class="nv">' +
+      (prev ? '<a href="' + dHref(prev) + '" aria-label="이전 문항">‹</a>' : '<span aria-hidden="true">‹</span>') +
+      (next ? '<a href="' + dHref(next) + '" aria-label="다음 문항">›</a>' : '<span aria-hidden="true">›</span>') + '</span></div>';
+    h += '<article class="dq" data-key="' + esc(q.key) + '">';
+    h += '<header class="phead dq-head"><h2>' + dNo(q) + '</h2></header>';
+    h += '<div class="card-h dq-meta">' + (q.type ? '<span class="tag">' + esc(q.type) + '</span>' : '') + (q.score ? '<span class="src">' + dScore(q) + '</span>' : '') + stateTag(s, '알겠음') + '</div>';
+    /* 물음 첫 줄은 시험지처럼 지문 위에 둔다(「다음 글을 …」) — 지문을 받는 「윗글 …」만 지문 아래에 */
+    var ask = q.ask.slice(), top = ask.length && !/^\s*윗글/.test(ask[0]) ? ask.shift() : '';
+    if (top) h += '<p class="q dq-q">' + safe(top) + '</p>';
+    q.text.forEach(function (g) {
+      var ps = g.paras.map(function (p) { return '<p class="en">' + safe(p) + '</p>'; }).join('');
+      h += g.given ? '<div class="under dq-given"><span class="lab">주어진 문장</span>' + ps + '</div>' : '<div class="dq-text">' + ps + '</div>';
+    });
+    if (q.foot) h += '<p class="foot dq-foot">' + safe(q.foot) + '</p>';
+    ask.forEach(function (x) { h += '<p class="q dq-q">' + safe(x) + '</p>'; });
+    q.add.forEach(function (x) {
+      if (x.box) h += '<div class="under dq-box">' + x.box.map(function (p) { return '<p class="en">' + safe(p) + '</p>'; }).join('') + '</div>';
+      else if (x.line) h += '<p class="dq-line">' + safe(x.line) + '</p>';
+      else if (x.bogi) h += '<div class="bogi dq-bogi"><span class="lab">보기</span><p class="en">' + safe(x.bogi) + '</p></div>';
+      else if (x.cond) h += '<ul class="cond">' + x.cond.map(function (c) { return '<li>' + safe(c) + '</li>'; }).join('') + '</ul>';
+    });
+    if (q.opts.length) h += '<ol class="dq-opts">' + q.opts.map(function (o, k) {
+      return '<li><span class="dq-n" aria-hidden="true">' + '①②③④⑤'.charAt(k) + '</span><span' + (/[가-힣]/.test(o) ? '' : ' class="en"') + '>' + safe(o) + '</span></li>';
+    }).join('') + '</ol>';
+    h += '<p class="dq-guide">' + (q.seo ? '답을 가리고 다시 써 보세요.' : '정답인 까닭을 말해 보세요.') + '</p>';
+    h += '<button class="reveal" data-act="dsol" data-key="' + esc(q.key) + '">해설 보기</button>';
+    h += '<div class="judge"><button data-act="dqj" data-v="re" aria-pressed="' + (s === 're') + '">다시 볼래요</button>' +
+      '<button data-act="dqj" data-v="ok" aria-pressed="' + (s === 'ok') + '">알겠어요</button></div>';
+    h += '</article>';
+    h += repBtn(q.key, D이름 + ' ' + q.round + ' · ' + dNo(q) + (q.type ? ' · ' + q.type : ''));
+    h += '<nav class="pn">' + (prev ? '<a href="' + dHref(prev) + '"><span class="k">‹ 이전 문항</span><span class="t">' + esc(prev.round) + ' ' + dNo(prev) + '</span></a>' : '<span></span>') +
+      (next ? '<a class="nx" href="' + dHref(next) + '"><span class="k">다음 문항 ›</span><span class="t">' + esc(next.round) + ' ' + dNo(next) + '</span></a>' : '<span></span>') + '</nav>';
+    return h;
+  }
+  /* 해설 보기 — 해설지 면(큰 그림 한 장 · 긴 변 2480)을 책 넘겨 보기 칸으로 연다. 면이 여럿이면 넘긴다 */
+  function dongSol(key) {
+    var q = dongs().byKey[key];
+    if (!q || typeof Pics === 'undefined') return;
+    Pics.book({ id: q.key, title: D이름 + ' ' + q.round + ' ' + dNo(q) + ' 해설', pages: q.sol, sheet: false }, 0, {});
   }
 
   /* ---------- 지문 한 화면 ---------- */
@@ -1046,6 +1214,8 @@ var Review = (function () {
   function renderAnalysis(id) { return analysisHTML(id) + tailHTML(); }
   function renderConcise(id) { return conciseHTML(id) + tailHTML(); }
   function renderYesang() { return yesangHTML() + tailHTML(); }
+  function renderDong() { return dongHTML() + tailHTML(); }
+  function renderDongQ(key) { return dongQHTML(key) + tailHTML(); }
   function refreshTabs() {
     var t = document.querySelector('.tabs');
     if (!t) return;
@@ -1184,6 +1354,16 @@ var Review = (function () {
       case 'picfull':
         if (typeof Pics !== 'undefined') Pics.open(b.getAttribute('data-src'), b.getAttribute('data-w'), b.getAttribute('data-h'), b.getAttribute('data-t'), b.getAttribute('data-s'));
         return true;
+      case 'dsol':   // 0.15.0 동형 해설 보기
+        dongSol(b.getAttribute('data-key')); return true;
+      case 'dqj':    // 0.15.0 동형 판정 — 왼쪽 다시 볼래요 · 오른쪽 알겠어요 · 누른 칸을 다시 누르면 지운다
+        card = b.closest('.dq'); key = card.getAttribute('data-key'); v = b.getAttribute('data-v'); cur = okre(st(key));
+        now = cur === v ? 'none' : v;
+        setm([[key, now]]);
+        setJudge(card, now === 'none' ? '' : now, '알겠음');
+        if (C.env.toast && cur === 're' && now !== 're') C.env.toast('다시 볼 것에서 뺐어요 · 남은 ' + dongInfo().re + '개');
+        if (now === 'ok' && C.env.fx) C.env.fx.check(b);
+        return true;
       case 'achunk':
         var ol = b.nextElementSibling, show = !!(ol && ol.hidden);
         if (ol) ol.hidden = !show;
@@ -1197,7 +1377,9 @@ var Review = (function () {
     tabName: tabName, firstTab: firstTab, heroHTML: heroHTML, progress: progress,
     glanceHTML: glanceHTML, glanceSeen: glanceSeen, cramHTML: cramHTML, endHTML: endHTML, hasYesang: hasY, stats: function () { return C ? doneStats() : null; },
     renderTab: renderTab, renderPassage: renderPassage, renderAnalysis: renderAnalysis, renderConcise: renderConcise, renderYesang: renderYesang, refreshTabs: refreshTabs, click: click,
-    data: function () { return C ? C.D : null; },
+    data: function () { return C ? C.D : null; }, books: books,
+    renderDong: renderDong, renderDongQ: renderDongQ,
+    dong: { info: function () { return C ? dongInfo() : null; }, list: function () { return dongs().all; }, rounds: function () { return dongs().rounds; }, at: dongAt },
     util: { esc: esc, safe: safe, enc: enc, plain: plain, underline: underline, blankify: blankify, segHTML: segHTML, gWords: gWords },
     concise: { has: function (id) { return !!(C && C.byId[id] && hasC(C.byId[id])); } },
     analysis: { tabs: function (id) { return C && C.byId[id] ? aTabs(C.byId[id]).map(function (t) { return t.id; }) : []; }, body: function (id, tab) { return aBody(C.byId[id], tab); } }

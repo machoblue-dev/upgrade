@@ -10,7 +10,9 @@
      카톡 띠의 「다른 브라우저로 열기」 · 내 정보 「지금 보내기」 · 영어 발음 듣기(단어 카드 · 핵심 문장 · 지문 문장)
    · 0.9.0 첫 화면 차례 — 머리 카드 → 시험 직전 · 시험 끝 칸 → 다음 할 일(이어서 보기 · 탭마다 다시 볼 것) → 진도 → 시험 한눈에(접힘) → 아이콘 저장 카드 ·
      분석 · The Concise · 출제 예상 화면에서는 과목 줄을 안 세운다 · 오늘 공부한 분을 이 폰에 날마다 쌓는다(머리 카드)
-   · 0.13.0 선생님 쪽지 — 아직 확인 안 한 쪽지를 첫 화면 맨 위에 카드로 · 「확인했어요」로 접는다 · 내 정보 「받은 쪽지」에서 다시 본다 */
+   · 0.13.0 선생님 쪽지 — 아직 확인 안 한 쪽지를 첫 화면 맨 위에 카드로 · 「확인했어요」로 접는다 · 내 정보 「받은 쪽지」에서 다시 본다
+   · 0.14.0 책으로 보기 — 판에 「책」 칸이 있으면 첫 화면 진도 아래 목록 · 누르면 마지막 본 면부터 넘겨 본다(pic.js)
+   · 0.15.0 동형 다시 볼 것 — 판에 「동형」 칸이 있으면 다음 할 일에 동형 줄 · 진도 아래 「동형모의고사」 줄 → #d 목록 · #d-<회>-<번호> 문항(review.js) */
 (function () {
   'use strict';
   var $app = document.getElementById('app');
@@ -802,7 +804,43 @@
       out += '<div class="newbar" role="status"><p><b>새 내용이 있어요</b>선생님이 자료를 새로 올렸어요.</p><button data-act="banner-ok">확인</button></div>';
     }
     /* 0.9.0 — 할 일이 첫 화면 위쪽에 오게 차례를 바꿨다(시험 한눈에 · 아이콘 저장 카드는 아래로) */
-    return out + Review.heroHTML() + Review.cramHTML() + Review.endHTML() + todoHTML() + progressHTML() + Review.glanceHTML() + instCardHTML() + sigHTML();
+    return out + Review.heroHTML() + Review.cramHTML() + Review.endHTML() + todoHTML() + progressHTML() + dongEntryHTML() + booksHTML() + Review.glanceHTML() + instCardHTML() + sigHTML();
+  }
+  /* 0.15.0 동형모의고사 — 판 「동형」 칸(친 회차 문항 · 해설 면)이 있으면 진도 아래 들어가는 줄 하나. 누르면 #d 목록 */
+  function dongEntryHTML() {
+    var d = Review.dong.info();
+    if (!d) return '';
+    return '<section class="dongs" aria-label="동형모의고사"><h2 class="sec-h">동형모의고사</h2><div class="dong-list">' +
+      '<a class="dong-row" href="#d"><span class="br-w"><span class="br-k">친 회차의 문항과 해설</span><span class="br-s">회차 ' + d.rounds + '개 · 문항 ' + d.n + '개</span></span>' +
+      (d.re ? '<span class="br-n">다시 볼 것 ' + d.re + '</span>' : '') + '</a></div></section>';
+  }
+  /* 0.14.0 책으로 보기 — 판 「책」 칸(완성 PDF 를 면 그림으로 · review.js books()). 줄을 누르면 마지막 본 면부터 전체 화면으로 넘겨 본다(pic.js Pics.book).
+     마지막 본 면은 학생마다 이 폰 ui(bk: 「학교|과목|책 id」 → 면 번호)에 · 빨간 시트를 켜 두었는지는 ui.bks 에 둔다. 미리보기에서는 면을 안 적는다 */
+  function bookKey(id) { return subjKey() + '|' + id; }
+  function bookAt(b) {
+    var m = A.ui && A.ui.bk && typeof A.ui.bk === 'object' ? A.ui.bk : {}, i = Math.floor(+m[bookKey(b.id)]) || 0;
+    return i > 0 && i < b.pages.length ? i : 0;
+  }
+  function booksHTML() {
+    var list = Review.books();
+    if (!list.length) return '';
+    return '<section class="books" aria-label="책으로 보기"><h2 class="sec-h">책으로 보기</h2><div class="book-list">' + list.map(function (b) {
+      var at = A.preview ? 0 : bookAt(b), sub = (b.note ? b.note + ' · ' : '') + b.pages.length + '면' + (b.sheet ? ' · 빨간 시트' : '');
+      return '<button class="book-row" type="button" data-act="book" data-book="' + esc(b.id) + '">' +
+        '<span class="br-w"><span class="br-k">' + esc(b.title) + '</span><span class="br-s">' + esc(sub) + '</span></span>' +
+        '<span class="br-n">' + (at ? (at + 1) + '면부터' : '처음부터') + '</span></button>';
+    }).join('') + '</div></section>';
+  }
+  function openBook(id) {
+    var b = Review.books().filter(function (x) { return x.id === id; })[0];
+    if (!b || typeof Pics === 'undefined' || !A.ui) return;
+    if (!A.ui.bk || typeof A.ui.bk !== 'object') A.ui.bk = {};
+    Pics.book(b, A.preview ? 0 : bookAt(b), {
+      sheet: A.ui.bks === true,
+      onPage: function (i) { if (!A.preview) { A.ui.bk[bookKey(b.id)] = i; saveUi(); } },
+      onSheet: function (on) { A.ui.bks = !!on; saveUi(); },
+      onClose: function () { if (hash() === 'home') softRender(true); }   // 줄의 「N면부터」를 새로
+    });
   }
   /* 다음 할 일(0.9.0) — 이어서 보기 + 탭마다 다시 볼 것. 「다시」로 고른 지 하루가 지난 것은 「오늘 볼 차례」로 센다.
      다시 볼 것 줄은 그 탭의 「다시 볼 것」 칩을 골라 둔 채로 연다(data-chip — review.js 칩 누르기와 같은 길로 고른 뒤 주소로 간다) */
@@ -812,6 +850,13 @@
         '<span class="tr-k">' + esc(x.name) + '</span><span class="tr-n">다시 볼 것 <b>' + x.re + '</b>개</span>' +
         (x.due ? '<span class="tr-d">오늘 볼 차례 ' + x.due + '개</span>' : '') + '</a>';
     });
+    /* 0.15.0 동형 다시 볼 것 — 틀린 문항(강사 PC 도구가 넣는다) · 「다시 볼래요」를 누른 문항. 누르면 목록의 「다시 볼 것」 칩을 고른 채로 연다 */
+    var d = Review.dong.info();
+    if (d && d.re) {
+      rows.push('<a class="todo-re' + (d.due ? ' due' : '') + '" href="#d" data-chip="dong" data-val="re" data-tab="dong">' +
+        '<span class="tr-k">동형모의고사</span><span class="tr-n">다시 볼 것 <b>' + d.re + '</b>개</span>' +
+        (d.due ? '<span class="tr-d">오늘 볼 차례 ' + d.due + '개</span>' : '') + '</a>');
+    }
     return '<section class="todo" aria-label="다음 할 일"><h2 class="sec-h">다음 할 일</h2>' + continueHTML() +
       (rows.length ? '<div class="todo-res">' + rows.join('') + '</div>' : '') + '</section>';
   }
@@ -997,7 +1042,7 @@
   }
 
   /* ---------- 그리기 ---------- */
-  function reviewRoute(h) { return Review.ready() && (TABS[h] || h === 'yesang' || h.indexOf('p-') === 0 || h.indexOf('a-') === 0 || h.indexOf('c-') === 0) ? Review.route(h) : null; }   // a- 지문 분석 보기(0.4.0) · c- The Concise(0.7.0) · yesang 출제 예상(0.9.0)
+  function reviewRoute(h) { return Review.ready() && (TABS[h] || h === 'yesang' || h === 'd' || h.indexOf('p-') === 0 || h.indexOf('a-') === 0 || h.indexOf('c-') === 0 || h.indexOf('d-') === 0) ? Review.route(h) : null; }   // a- 지문 분석 보기(0.4.0) · c- The Concise(0.7.0) · yesang 출제 예상(0.9.0) · d · d- 동형(0.15.0)
 
   function render(fromHash) {
     A.dirty = false;
@@ -1016,6 +1061,7 @@
     if (h === '' || h === 'login' || h === 'signup') { h = 'home'; history.replaceState(null, '', '#home'); }
     var r = null, body;
     if (A.prevRoute && A.prevRoute.view === 't') A.listScroll[A.prevRoute.tab] = window.scrollY;
+    if (A.prevRoute && A.prevRoute.view === 'd') A.listScroll.d = window.scrollY;      // 0.15.0 동형 목록 — 문항을 보고 돌아오면 그 자리로
     if (h !== 'home' && A.prevRoute && A.prevRoute.view === 'home' && Review.ready()) Review.glanceSeen();   // 시험 한눈에 — 한 번 본 뒤로는 접어 둔다(0.9.0)
     if (h === 'me') body = meHTML();
     else if (h === 'admin' || h.indexOf('admin/') === 0) {
@@ -1030,17 +1076,18 @@
         body = homeHTML(); h = 'home';
       } else {
         body = r.view === 'p' ? Review.renderPassage(r.id) : r.view === 'a' ? Review.renderAnalysis(r.id) : r.view === 'c' ? Review.renderConcise(r.id)
-          : r.view === 'y' ? Review.renderYesang() : Review.renderTab(r.tab);
+          : r.view === 'y' ? Review.renderYesang() : r.view === 'd' ? Review.renderDong() : r.view === 'dq' ? Review.renderDongQ(r.key) : Review.renderTab(r.tab);
         if (!A.preview) { A.ui.last[subjKey()] = h; saveUi(); }
       }
     }
-    $app.innerHTML = topHTML(!!r && (r.view === 'a' || r.view === 'c' || r.view === 'y')) + body;   // 0.9.0 분석 · The Concise · 출제 예상은 과목 줄 없이(본문이 빨리 오게)
+    $app.innerHTML = topHTML(!!r && (r.view === 'a' || r.view === 'c' || r.view === 'y' || r.view === 'd' || r.view === 'dq')) + body;   // 0.9.0 분석 · The Concise · 출제 예상 · 0.15.0 동형은 과목 줄 없이(본문이 빨리 오게)
     /* 0.10.0 지금 화면 — CSS 가 탭 색(어두운 화면 노선 색) · 답안지 표식(밝은 화면)을 이 값으로 고른다 */
     document.body.setAttribute('data-view', r ? (r.view === 't' ? 't-' + r.tab : r.view) : (h.indexOf('admin') === 0 ? 'admin' : h));
     setWm();
     if (typeof Pics !== 'undefined') Pics.fill($app);      // 그림 풀이(0.5.0) — 그린 뒤 그림을 채운다(캐시 → 서버)
     if (fromHash) {
       if (r && r.view === 't' && A.prevRoute && A.prevRoute.view === 'p' && A.listScroll[r.tab] != null) window.scrollTo(0, A.listScroll[r.tab]);
+      else if (r && r.view === 'd' && A.prevRoute && A.prevRoute.view === 'dq' && A.listScroll.d != null) window.scrollTo(0, A.listScroll.d);
       else window.scrollTo(0, 0);
     }
     homeFx(h);                                             // 0.12 첫 화면 열기(처음 한 번) · 다 끝낸 자료 진도 줄 빛내기
@@ -1168,6 +1215,7 @@
         A.banner = false; softRender(true); return;
       case 'logout': doLogout(); return;
       case 'note-ok': noteOk(b.getAttribute('data-id')); return;
+      case 'book': openBook(b.getAttribute('data-book')); return;
       case 'schools-again': loadSchools(); return;
       case 'subj':
         var v = b.getAttribute('data-v');
@@ -1175,7 +1223,7 @@
         Sync.flush().catch(noop);
         choose(v, true).then(function () {
           var h = hash();
-          if (h.indexOf('p-') === 0 || h.indexOf('a-') === 0 || h.indexOf('c-') === 0) go('jimun'); else softRender(true);
+          if (h.indexOf('p-') === 0 || h.indexOf('a-') === 0 || h.indexOf('c-') === 0) go('jimun'); else if (h.indexOf('d-') === 0) go('d'); else softRender(true);
           Sync.flush().catch(noop);
         }).catch(noop);
         return;

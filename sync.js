@@ -154,7 +154,14 @@ var SyncCore = (function () {
     (D['서술형'] || []).forEach(function (x) { if (x.key) w.push(x.key); });
     (D['어법'] || []).forEach(function (x) { if (x.key) g.push(x.key); });
     (D['단어'] || []).forEach(function (x) { if (x.key && !has(seenV, x.key)) { seenV[x.key] = 1; v.push(x.key); } });
-    return { p: p, k: k, w: w, g: g, v: v };
+    /* 0.15.0 동형 — 회차마다 문항 key(d:<회>:<번호>) · 현황판 「동형」 칸(261113 기원T) */
+    var d = [];
+    (Array.isArray(D['동형']) ? D['동형'] : []).forEach(function (r) {
+      ((r && Array.isArray(r['문항'])) ? r['문항'] : []).forEach(function (x) {
+        if (x && typeof x.key === 'string' && x.key.indexOf('d:') === 0 && d.indexOf(x.key) < 0) d.push(x.key);
+      });
+    });
+    return { p: p, k: k, w: w, g: g, v: v, d: d };
   }
 
   /* 세기 — get(key) 가 state 를 돌려준다(학생 폰은 진도 사본, 관리자 현황판은 서버가 준 {key: state}) */
@@ -165,7 +172,8 @@ var SyncCore = (function () {
       k: { done: n(keys.k, 'done'), N: keys.k.length },
       w: { ok: n(keys.w, 'ok'), re: n(keys.w, 're'), N: keys.w.length },
       g: { ok: n(keys.g, 'ok'), re: n(keys.g, 're'), N: keys.g.length },
-      v: { ok: n(keys.v, 'ok'), re: n(keys.v, 're'), N: keys.v.length }
+      v: { ok: n(keys.v, 'ok'), re: n(keys.v, 're'), N: keys.v.length },
+      d: { ok: n(keys.d || [], 'ok'), re: n(keys.d || [], 're'), N: (keys.d || []).length }
     };
   }
 
