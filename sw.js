@@ -8,8 +8,9 @@
    · version.json · sw.js 는 건드리지 않는다(새 판 확인은 늘 인터넷으로)
    · 서버(supabase) · 글꼴 사이트처럼 다른 주소 요청은 건드리지 않는다
    · 같은 파일의 옛 판(?v= 꼬리만 다른 것)은 새 판을 받으면 지운다
+   · 학부모 페이지(/p/ · 0.16.0)는 건드리지 않는다 — 학부모 화면을 저장해 두지 않고, 끊겼을 때 학생 앱 첫 화면을 내지 않는다
    이 파일을 고치면 CACHE 이름 끝 숫자를 올린다 — 옛 저장본이 통째로 지워진다 */
-var CACHE = 'upgrade-app-1';
+var CACHE = 'upgrade-app-2';
 
 self.addEventListener('install', function () { self.skipWaiting(); });
 
@@ -39,6 +40,7 @@ self.addEventListener('fetch', function (e) {
   var u = new URL(req.url);
   if (u.origin !== self.location.origin) return;
   if (/\/(version\.json|sw\.js)$/.test(u.pathname)) return;
+  if (/\/p(\/|$)/.test(u.pathname)) return;
   e.respondWith(fetch(req).then(function (res) {
     if (res && res.ok && res.type === 'basic') e.waitUntil(keep(req, res));
     return res;

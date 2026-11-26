@@ -440,7 +440,7 @@
       fld('가입 코드', '<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false">', '선생님이 알려 준 코드') +
       '<div class="consent" id="consent"><p>UP:GRADE(학문당)는 가입과 복습 기록 확인을 위해 아래 정보를 받아요.</p>' +
       '<p>· 받는 것: 이름, 학교·학년, 메일(아이디), 복습 기록(체크한 것과 접속 시각)</p>' +
-      '<p>· 쓰는 곳: 시험 복습 자료 제공, 선생님의 학습 현황 확인</p>' +
+      '<p>· 쓰는 곳: 시험 복습 자료 제공, 선생님의 학습 현황 확인, 학부모님께 학습 현황 안내</p>' +
       '<p>· 두는 기간: 퇴원하거나 졸업할 때까지 — 그 뒤에는 지워요</p>' +
       '<p>동의하지 않으면 가입할 수 없어요.</p></div>' +
       '<label class="agree"><input type="checkbox" name="agree" id="agree"><span>위 내용에 동의해요</span></label>' +

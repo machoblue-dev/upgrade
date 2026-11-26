@@ -1,0 +1,147 @@
+/* UP:GRADE 학부모 페이지(0.16.0 · 261126) — 앱 디자인 「클래식 모노 · 입체」를 그대로 쓴다(UP:GRADE 규약 3절 9).
+   색 칸은 ../style.css 맨 위 두 벌에서 이 화면이 쓰는 것만 옮겼다 — 앱 색을 바꾸면 여기도 함께 바꾼다.
+   학부모 화면은 밝은 화면이 기본이고 맨 아래 스위치로 어두운 화면을 고른다. 카드는 돋은 면, 막대는 파인 면이다 */
+:root{
+  --bg:#EFEFF3; --ink:#1C1C1E; --ink2:#3A3A3C; --muted:#636366; --line:#E5E5EA; --line2:#D1D1D6;
+  --acc:#0B63CE; --acc-wash:#E4EEFB; --re:#C62828; --re-wash:#FDECEC;
+  --card-bg:linear-gradient(180deg,#FFFFFF 0%,#FAFAFC 100%);
+  --sh:0 0 0 1px rgba(28,28,30,.035),0 1px 2px rgba(28,28,30,.06),0 6px 14px rgba(28,28,30,.05),0 18px 36px -12px rgba(28,28,30,.14),inset 0 1px 0 #FFFFFF;
+  --raise:linear-gradient(180deg,#FFFFFF 0%,#F3F3F6 100%);
+  --sh-raise:0 0 0 1px rgba(28,28,30,.07),0 1px 1px rgba(28,28,30,.08),0 3px 8px rgba(28,28,30,.09),inset 0 1px 0 #FFFFFF,inset 0 -1px 0 rgba(28,28,30,.05);
+  --sh-press:inset 0 2px 5px rgba(28,28,30,.18),inset 0 0 0 1px rgba(28,28,30,.08);
+  --sunk:#F2F2F5; --sunk2:#E4E4E9;
+  --sh-well:inset 0 1px 3px rgba(28,28,30,.14),inset 0 0 0 1px rgba(28,28,30,.04),0 1px 0 rgba(255,255,255,.9);
+  --sh-sunk:inset 0 1px 3px rgba(28,28,30,.09),inset 0 0 0 1px rgba(28,28,30,.04);
+  --bar:linear-gradient(180deg,#3E8EF0 0%,#0B63CE 100%); --sh-bar:inset 0 1px 0 rgba(255,255,255,.4);
+  --pri:linear-gradient(180deg,#3C3C40 0%,#1C1C1E 55%,#131315 100%); --pri-ink:#FFFFFF;
+  --sh-pri:0 1px 1px rgba(0,0,0,.18),0 10px 22px -6px rgba(28,28,30,.45),inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.45);
+  --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  color-scheme:light;
+}
+html[data-theme="dark"]{
+  --bg:#0A0A0C; --ink:#F5F5F7; --ink2:#D1D1D6; --muted:#A1A1A8; --line:#2E2E32; --line2:#3A3A3F;
+  --acc:#5AA3FF; --acc-wash:rgba(76,154,255,.16); --re:#FF8A80; --re-wash:rgba(211,47,47,.2);
+  --card-bg:linear-gradient(180deg,#252528 0%,#1B1B1E 100%);
+  --sh:0 0 0 1px rgba(255,255,255,.055),0 2px 4px rgba(0,0,0,.5),0 16px 32px -10px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07);
+  --raise:linear-gradient(180deg,#343438 0%,#28282C 100%);
+  --sh-raise:0 0 0 1px rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.6),0 4px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.11);
+  --sh-press:inset 0 2px 6px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.04);
+  --sunk:#141417; --sunk2:#111114;
+  --sh-well:inset 0 1px 3px rgba(0,0,0,.75),inset 0 0 0 1px rgba(255,255,255,.035),0 1px 0 rgba(255,255,255,.045);
+  --sh-sunk:inset 0 1px 3px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,255,255,.035);
+  --bar:linear-gradient(180deg,#76B3FF 0%,#3E8CF5 100%); --sh-bar:inset 0 1px 0 rgba(255,255,255,.4);
+  --pri:linear-gradient(180deg,#FFFFFF 0%,#EDEDF0 55%,#DCDCE1 100%); --pri-ink:#0A0A0C;
+  --sh-pri:0 1px 1px rgba(0,0,0,.45),0 12px 26px -8px rgba(0,0,0,.8),inset 0 1px 0 #FFFFFF,inset 0 -1px 0 rgba(0,0,0,.14);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+.pg{max-width:560px;margin:0 auto;padding:20px 16px calc(28px + env(safe-area-inset-bottom))}
+.wait,.bad p{color:var(--muted);text-align:center;margin:28vh 0 0}
+.bad{text-align:center}
+.bad .btn{margin-top:18px}
+.num{font-variant-numeric:tabular-nums}
+
+/* 머리 */
+.hd{padding:6px 2px 4px}
+.hd .logo{display:block;height:26px;width:auto;max-width:100%}
+.hd .logo-d,html[data-theme="dark"] .hd .logo-l,html[data-theme="dark"] .sig .logo-l{display:none}
+html[data-theme="dark"] .hd .logo-d,html[data-theme="dark"] .sig .logo-d{display:block}
+.hd h1{font-size:22px;line-height:1.35;font-weight:800;letter-spacing:-.01em;margin:16px 0 2px}
+.hd .asof{margin:0;color:var(--muted);font-size:14px}
+
+/* 카드 — 돋은 면 */
+.card{background:var(--card-bg);box-shadow:var(--sh);border-radius:18px;padding:18px 18px 16px;margin-top:14px}
+.card h2{font-size:15px;font-weight:700;color:var(--muted);margin:0 0 10px;letter-spacing:.01em}
+.card p{margin:0}
+.card .lead{font-size:20px;font-weight:800;line-height:1.35}
+.card .sub{color:var(--muted);font-size:14px;margin-top:2px}
+.card .note{color:var(--muted);font-size:14px;margin-top:12px}
+.card .empty{color:var(--ink2)}
+
+/* 다가오는 시험 */
+.exam-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dday{flex:none;min-width:64px;text-align:center;padding:8px 12px;border-radius:12px;background:var(--raise);box-shadow:var(--sh-raise);
+  font-weight:800;font-size:20px;color:var(--acc);font-variant-numeric:tabular-nums}
+.rows{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
+.rows li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.rows li span:first-child{color:var(--ink2)}
+.rows li b{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tags span{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--sunk);box-shadow:var(--sh-sunk);color:var(--ink2)}
+
+/* 앱 공부 기록 — 막대는 파인 면 */
+.meter{margin-top:12px}
+.meter-h{display:flex;justify-content:space-between;font-size:15px}
+.meter-h b{font-variant-numeric:tabular-nums}
+.track{height:10px;border-radius:6px;background:var(--sunk2);box-shadow:var(--sh-well);margin-top:6px;overflow:hidden}
+.track i{display:block;height:100%;border-radius:6px;background:var(--bar);box-shadow:var(--sh-bar);min-width:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 0}
+.stats div{background:var(--sunk);box-shadow:var(--sh-sunk);border-radius:12px;padding:10px 12px}
+.stats dt{font-size:13px;color:var(--muted)}
+.stats dd{margin:2px 0 0;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.stats .wide{grid-column:1/-1}
+
+/* 학교 시험 점수 */
+.score{padding:12px 0;border-top:1px solid var(--line)}
+.score:first-of-type{border-top:0;padding-top:2px}
+.score-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.score-h span{color:var(--ink2)}
+.score-h b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.score-h b small{font-size:14px;font-weight:600;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border:0;border-radius:12px;
+  background:var(--raise);box-shadow:var(--sh-raise);color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer;text-decoration:none;
+  -webkit-tap-highlight-color:transparent}
+.btn:active{box-shadow:var(--sh-press)}
+.btn.pri{background:var(--pri);box-shadow:var(--sh-pri);color:var(--pri-ink)}
+.btn.full{width:100%;margin-top:10px}
+.pages{margin-top:10px}
+.pages[hidden]{display:none}
+.pages img{display:block;width:100%;height:auto;margin-top:10px;border-radius:8px;background:#FFFFFF;box-shadow:var(--sh-sunk)}
+.pages .btn{margin-top:12px}
+
+/* 실전 모의고사 꺾은선 */
+.chart{margin-top:6px}
+.chart h3{font-size:14px;font-weight:700;color:var(--ink2);margin:8px 0 0}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .ln{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chart .avg{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 4}
+.chart .dot{fill:var(--acc)}
+.chart .axis{stroke:var(--line2);stroke-width:1}
+.chart text{font-family:var(--sans);fill:var(--ink2);font-size:12px}
+.chart text.v{fill:var(--ink);font-weight:700;font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:18px;height:0;border-top:2.5px solid var(--acc);vertical-align:middle;margin-right:6px}
+.legend i.d{border-top:1.5px dashed var(--muted)}
+
+/* 학원 출결 · 과제 */
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.chip{background:var(--raise);box-shadow:var(--sh-raise);border-radius:12px;padding:8px 4px;text-align:center;font-size:13px;line-height:1.4}
+.chip b{display:block;font-size:13px;font-variant-numeric:tabular-nums}
+.chip .late,.chip .miss{color:var(--re);font-weight:700}
+
+/* 목표와 선생님 한마디 */
+.say{margin-top:10px}
+.say:first-of-type{margin-top:0}
+.say dt{font-size:13px;color:var(--muted)}
+.say dd{margin:2px 0 0;font-size:16px}
+
+/* 맨 아래 */
+.foot{text-align:center;margin-top:24px;color:var(--muted);font-size:14px}
+.foot .btn{margin-top:12px}
+.sig{display:flex;justify-content:center;margin-top:20px}
+.sig img{height:20px;width:auto}
+.sig .logo-d{display:none}
+
+@media (max-width:360px){
+  .pg{padding-left:12px;padding-right:12px}
+  .card{padding:16px 14px 14px}
+  .chips{grid-template-columns:repeat(4,1fr);gap:6px}
+  .stats{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:no-preference){
+  .track i{transition:width .5s ease}
+}
