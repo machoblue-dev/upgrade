@@ -5,6 +5,8 @@
    · 서버 함수 parent_view(열쇠) 하나만 부른다(공개 열쇠). 틀린 열쇠면 빈 값이 오고 한 줄 안내만 낸다
    · 학생 정보는 이 파일에 한 글자도 없다(공개 저장소다). 모두 서버가 돌려준 값으로 그린다
    · 화면 글은 학부모에게 쓰는 합쇼체(설계안 8절 1). 남은 날은 폰 날짜로 센다
+   · 0.16.1(261127) 시기 셋 — 시험 전(내신) · 시험 끝나고 3주(직후) · 그 밖(방학)을 폰 날짜로 가려 카드 차례를 바꾼다.
+     다시 올리지 않아도 날짜가 지나면 저절로 바뀐다. 새 칸(시험.회차 · 시험.끝날 · 학교시험[].회차 · 방학 · 앱.회차)이 없는 옛 값도 그대로 그린다
 
    그리기(값, 오늘) 는 순수 함수다 — 유닛 시험(node)이 같은 함수를 부른다 */
 var ParentView = (function () {
@@ -52,6 +54,20 @@ var ParentView = (function () {
     return (시 ? 시 + '시간 ' : '') + 분 + '분';
   }
   function 카드(이름, 속, 칸) { return '<section class="card" data-card="' + 칸 + '"><h2>' + esc(이름) + '</h2>' + 속 + '</section>'; }
+  function 글만(x) { return typeof x === 'string' ? x.trim() : ''; }
+  function 줄들(xs) { return (Array.isArray(xs) ? xs : []).map(글만).filter(Boolean); }
+  var 다음시험안내 = '다음 시험 일정은 정해지면 알려 드립니다.';
+
+  /* 시기 셋 — 시험날이 안 지났으면 내신, 시험 기간 끝날(없으면 시험날)부터 21일까지 직후, 그 밖(시험 없음 포함)은 방학.
+     시험날을 못 읽으면 지금 화면(내신) 그대로 둔다 */
+  function 시기(v, 오늘) {
+    var s = v['시험'];
+    if (!s) return '방학';
+    var n = 남은날(s['날'], 오늘);
+    if (n === null || n >= 0) return '내신';
+    var e = 남은날(s['끝날'], 오늘);
+    return -(e === null ? n : Math.max(e, n)) <= 21 ? '직후' : '방학';
+  }
 
   /* ── 카드마다 ───────────────────────────────────────────── */
   function 머리(v) {
@@ -62,13 +78,9 @@ var ParentView = (function () {
       (v['기준날'] ? '<p class="asof">' + esc(날말(v['기준날'])) + ' 기준</p>' : '') + '</header>';
   }
 
-  function 시험카드(v, 오늘) {
+  function 시험카드(v, 오늘) {   // 내신 때만 부른다 — 시험이 있고 시험날이 안 지났다
     var s = v['시험'];
-    if (!s) return 카드('다가오는 시험', '<p class="empty">다음 시험 일정은 정해지면 알려 드립니다.</p>', 'exam');
     var n = 남은날(s['날'], 오늘);
-    if (n !== null && n < 0) {
-      return 카드('다가오는 시험', '<p class="lead">' + esc(s['이름']) + '</p><p class="empty" data-exam-over>시험이 끝났습니다.</p>', 'exam');
-    }
     var dd = n === null ? '' : '<span class="dday" data-dday="' + n + '">' + (n === 0 ? 'D-day' : 'D-' + n) + '</span>';
     var 줄 = '';
     if (s['기간']) 줄 += '<li><span>시험 기간</span><b>' + esc(s['기간']) + '</b></li>';
@@ -83,9 +95,44 @@ var ParentView = (function () {
       (줄 ? '<ul class="rows">' + 줄 + '</ul>' : '') + 경향, 'exam');
   }
 
-  function 앱카드(v) {
-    var a = v['앱'] || {};
+  /* 방학 때 맨 위 — 「요즘 학원 수업」 + 다음 시험. 방학 칸이 없거나 다 비면 지금처럼 「다가오는 시험」에 한 줄만 */
+  function 방학카드(v) {
+    var b = v['방학'] && typeof v['방학'] === 'object' ? v['방학'] : {};
+    var 수업 = 글만(b['수업']), 기간 = 글만(b['기간']), 배움 = 줄들(b['배우는것']), 다음 = 줄들(b['다음시험']);
+    if (!수업 && !기간 && !배움.length && !다음.length) return 카드('다가오는 시험', '<p class="empty">' + 다음시험안내 + '</p>', 'exam');
+    return 카드('요즘 학원 수업',
+      (수업 ? '<p class="lead">' + esc(수업) + '</p>' : '') +
+      (기간 ? '<p class="sub">' + esc(기간) + '</p>' : '') +
+      (배움.length ? '<ul class="rows">' + 배움.map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' : '') +
+      '<dl><div class="say" data-next><dt>다음 시험</dt>' +
+      (다음.length ? 다음.map(function (x) { return '<dd>' + esc(x) + '</dd>'; }).join('') : '<dd class="empty">' + 다음시험안내 + '</dd>') +
+      '</div></dl>', 'vacation');
+  }
+
+  /* 앱 카드 — 가입 안 함 → 방학 판이 앱에 있음 → 내신 → 직후 → 방학(방학 판 없음) 차례로 가린다.
+     앱.회차 는 앱에 공개된 판의 회차 이름들이다(옛 서버면 없다) */
+  function 앱카드(v, 때) {
+    var a = v['앱'] || {}, s = v['시험'] || {};
     if (!a['가입']) return 카드('복습 앱 공부 기록', '<p class="empty" data-app="none">아직 복습 앱에 가입하지 않았습니다.</p>', 'app');
+    var 회차 = Array.isArray(a['회차']) ? a['회차'].map(function (c) { return String(c); }) : null;
+    var 막대 = 앱막대(a);
+    if (회차 && 회차.some(function (c) { return c.indexOf('방학') >= 0; })) {
+      return 카드('복습 앱 공부 기록', (막대 ? '<p data-app="break">방학 자료 가운데 한 번 이상 확인한 것</p>' + 막대 : '') + 앱숫자(a), 'app');
+    }
+    if (때 === '직후') {
+      return 막대 ? 카드('복습 앱 공부 기록', '<p data-app="after">' + esc(글만(s['이름']) || '이번 시험') + ' 준비 때 한 번 이상 확인한 것</p>' + 막대, 'app') : '';
+    }
+    if (때 === '방학') {
+      var 지난회차 = 글만(s['회차']);
+      var 새판 = !!회차 && 회차.length > 0 && (!v['시험'] || (!!지난회차 && 회차.indexOf(지난회차) < 0));   // 다음 시험 판이 먼저 올라왔다(시험 정보가 아직 없으면 공개 판이 곧 다음 시험 판이다)
+      if (!새판) return 카드('복습 앱 공부 기록', '<p class="empty" data-app="wait">방학 동안 공부할 자료가 앱에 올라오면 이곳에서 공부 기록을 보실 수 있습니다.</p>', 'app');
+    }
+    var 위 = 막대 ? '<p>이번 시험 자료 가운데 한 번 이상 확인한 것</p>' + 막대
+      : '<p class="empty">이번 시험 복습 자료가 아직 올라오지 않았습니다.</p>';
+    return 카드('복습 앱 공부 기록', 위 + 앱숫자(a), 'app');
+  }
+
+  function 앱막대(a) {
     var 확인 = a['확인'] || {}, 막대 = '';
     칸차례.forEach(function (c) {
       var x = 확인[c[0]];
@@ -94,21 +141,27 @@ var ParentView = (function () {
       막대 += '<div class="meter" data-meter="' + esc(c[0]) + '"><div class="meter-h"><span>' + esc(c[1]) + '</span><b>' + n + ' / ' + x[1] + '</b></div>' +
         '<div class="track" role="img" aria-label="' + esc(c[1]) + ' ' + x[1] + '개 가운데 ' + n + '개"><i style="width:' + 퍼 + '%"></i></div></div>';
     });
-    var 위 = 막대 ? '<p>이번 시험 자료 가운데 한 번 이상 확인한 것</p>' + 막대
-      : '<p class="empty">이번 시험 복습 자료가 아직 올라오지 않았습니다.</p>';
+    return 막대;
+  }
+
+  function 앱숫자(a) {   // 이번 주 공부한 날 · 앱으로 공부한 시간 · 마지막으로 앱을 연 날
     var 시간 = 시간말(a['공부초']), 마지막 = 시각날(a['마지막']);
-    return 카드('복습 앱 공부 기록', 위 +
-      '<dl class="stats">' +
+    return '<dl class="stats">' +
       '<div><dt>이번 주 공부한 날</dt><dd>' + (수(a['이번주']) ? a['이번주'] : 0) + '일</dd></div>' +
       '<div><dt>앱으로 공부한 시간</dt><dd>' + (시간 ? esc(시간) : '기록 없음') + '</dd></div>' +
       '<div class="wide"><dt>마지막으로 앱을 연 날</dt><dd>' + (마지막 ? esc(마지막) : '아직 열지 않았습니다') + '</dd></div>' +
-      '</dl>', 'app');
+      '</dl>';
   }
 
-  function 학교시험카드(v) {
-    var 목록 = v['학교시험'] || [];
-    if (!목록.length) return '';
-    var 속 = 목록.map(function (x, i) {
+  /* 학교 시험 점수 — 직후에는 늘 세운다. 방금 끝난 시험(시험.회차)의 줄이 없으면 맨 위에 올려 드린다는 한 줄을 단다
+     (회차가 없는 옛 값은 견주지 않고, 목록이 비었을 때만 단다) */
+  function 학교시험카드(v, 때) {
+    var 목록 = v['학교시험'] || [], s = v['시험'] || {}, 끝난회차 = 글만(s['회차']);
+    var 기다림 = 때 === '직후' && (!목록.length || (!!끝난회차 && !목록.some(function (x) { return x && x['회차'] === 끝난회차; })))
+      ? '<div class="score" data-score-wait><p class="empty">' + esc(글만(s['이름']) || '이번 시험') + ' 결과는 성적 분석지가 나오는 대로 이곳에 올려 드립니다.</p></div>'
+      : '';
+    if (!목록.length && !기다림) return '';
+    var 속 = 기다림 + 목록.map(function (x, i) {
       var 총 = 수(x['총점']) ? '<b class="num">' + 점(x['총점']) + '점 <small>/ ' + 점(x['만점'] || 100) + '점</small></b>' : '<b><small>점수 기록 없음</small></b>';
       var 면 = (x['면'] || []).map(주소).filter(Boolean), pdf = 주소(x['pdf']);
       var 보기 = 면.length
@@ -195,7 +248,10 @@ var ParentView = (function () {
 
   function 그리기(v, 오늘, 테마) {
     오늘 = 오늘 || new Date();
-    return 머리(v) + 시험카드(v, 오늘) + 앱카드(v) + 학교시험카드(v) + 실전카드(v) + 출결카드(v) + 한마디카드(v) + 꼬리(테마);
+    var 때 = 시기(v, 오늘), 앱글 = 앱카드(v, 때), 뒤 = 실전카드(v) + 출결카드(v) + 한마디카드(v) + 꼬리(테마);
+    if (때 === '내신') return 머리(v) + 시험카드(v, 오늘) + 앱글 + 학교시험카드(v, 때) + 뒤;
+    if (때 === '직후') return 머리(v) + 학교시험카드(v, 때) + 앱글 + 뒤;
+    return 머리(v) + 방학카드(v) + 앱글 + 학교시험카드(v, 때) + 뒤;
   }
 
   var 틀린주소 = '주소가 바뀌었거나 맞지 않습니다. 선생님께 새 주소를 받아 주세요.';
@@ -206,7 +262,7 @@ var ParentView = (function () {
     return 열쇠꼴.test(k) ? k : '';
   }
 
-  return { 그리기: 그리기, 열쇠: 열쇠, 남은날: 남은날, 틀린주소: 틀린주소, 끊김: 끊김, esc: esc };
+  return { 그리기: 그리기, 시기: 시기, 열쇠: 열쇠, 남은날: 남은날, 틀린주소: 틀린주소, 끊김: 끊김, esc: esc };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {
