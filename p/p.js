@@ -175,11 +175,24 @@ var ParentView = (function () {
     return 카드('학교 시험 점수', 속, 'school');
   }
 
+  // 아래 이름 너비 어림(글자 크기 12 · 한글 12 · 띄어쓰기 3.6 · 그 밖 7.2 — 조금 넉넉하게 잡는다)
+  function 이름너비(s) {
+    return String(s == null ? '' : s).split('').reduce(function (w, ch) {
+      return w + (/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/.test(ch) ? 12 : ch === ' ' ? 3.6 : 7.2);
+    }, 0);
+  }
+
   function 꺾은선(회들) {
-    var n = 회들.length, 두줄 = n > 6;          // 회가 일곱 넘으면 아래 이름을 두 줄로 엇갈려 겹치지 않게
-    var W = 320, H = 두줄 ? 164 : 150, 왼 = 14, 오 = 14, 위 = 24, 아래 = 두줄 ? 44 : 30;
-    var 너비 = W - 왼 - 오, 높이 = H - 위 - 아래;
+    var n = 회들.length, W = 320, 왼 = 14, 오 = 14, 너비 = W - 왼 - 오;
     function x(i) { return n === 1 ? 왼 + 너비 / 2 : 왼 + 너비 * i / (n - 1); }
+    function 끝(i) { return n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'; }
+    // 회가 일곱 넘거나 이웃 이름이 6 안쪽으로 붙으면(「최종 1회 · 최종 2회」처럼 긴 이름) 아래 이름을 두 줄로 엇갈린다
+    var 칸 = 회들.map(function (r, i) {
+      var w = 이름너비(r['이름']), a = 끝(i);
+      return a === 'start' ? [x(i), x(i) + w] : a === 'end' ? [x(i) - w, x(i)] : [x(i) - w / 2, x(i) + w / 2];
+    });
+    var 두줄 = n > 6 || 칸.some(function (c, i) { return i > 0 && 칸[i - 1][1] + 6 > c[0]; });
+    var H = 두줄 ? 164 : 150, 위 = 24, 아래 = 두줄 ? 44 : 30, 높이 = H - 위 - 아래;
     function y(v) { return 위 + 높이 * (1 - Math.max(0, Math.min(100, v)) / 100); }
     var 점선 = 회들.filter(function (r) { return 수(r['반평균']); }).length === n && n > 1
       ? '<polyline class="avg" points="' + 회들.map(function (r, i) { return x(i).toFixed(1) + ',' + y(r['반평균']).toFixed(1); }).join(' ') + '"/>' : '';
@@ -195,7 +208,7 @@ var ParentView = (function () {
     var 점들 = 회들.map(function (r, i) {
       return '<circle class="dot" cx="' + x(i).toFixed(1) + '" cy="' + y(r['점수']).toFixed(1) + '" r="4"/>' +
         '<text class="v" x="' + x(i).toFixed(1) + '" y="' + 글y(r).toFixed(1) + '" text-anchor="middle">' + esc(점(r['점수'])) + '</text>' +
-        '<text x="' + x(i).toFixed(1) + '" y="' + (두줄 && i % 2 ? H - 4 : 두줄 ? H - 20 : H - 8) + '" text-anchor="' + (n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle') + '">' + esc(r['이름']) + '</text>';
+        '<text x="' + x(i).toFixed(1) + '" y="' + (두줄 && i % 2 ? H - 4 : 두줄 ? H - 20 : H - 8) + '" text-anchor="' + 끝(i) + '">' + esc(r['이름']) + '</text>';
     }).join('');
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
       esc(회들.map(function (r) { return r['이름'] + ' ' + 점(r['점수']) + '점'; }).join(', ')) + '">' +
@@ -213,6 +226,9 @@ var ParentView = (function () {
       '<p class="note">학원 실전 모의고사는 학교 시험보다 어렵게 냅니다.</p>', 'mock');
   }
 
+  // 「결석 3」 · 「다 함 6」처럼 이름과 수가 두 줄로 갈라지지 않게 칸 안 띄어쓰기를 붙은 칸(\u00a0)으로 — 줄은 「·」 뒤에서만 바뀐다
+  function 덩이(목록) { return 목록.map(function (s) { return String(s).replace(/ /g, '\u00a0'); }).join('\u00a0· '); }
+
   function 출결카드(v) {
     var c = v['출결'];
     if (!c) return '';
@@ -224,9 +240,10 @@ var ParentView = (function () {
     }).join('');
     return 카드('학원 출결 · 과제',
       '<ul class="rows" style="margin-top:0;border-top:0">' +
-      '<li><span>' + esc(달['월']) + '월 수업</span><b>' + (달['수업'] || 0) + '회 (출석 ' + (달['출석'] || 0) + ' · 지각 ' + (달['지각'] || 0) + ' · 결석 ' + (달['결석'] || 0) + ')</b></li>' +
-      '<li><span>' + esc(달['월']) + '월 과제</span><b>다 함 ' + (달['다함'] || 0) + ' · 일부 ' + (달['일부'] || 0) + ' · 안 함 ' + (달['안함'] || 0) + '</b></li>' +
-      '<li><span>' + esc(날말(모['처음'])) + '부터</span><b>수업 ' + (모['수업'] || 0) + '회 · 출석 ' + (모['출석'] || 0) + ' · 지각 ' + (모['지각'] || 0) + ' · 결석 ' + (모['결석'] || 0) + '</b></li>' +
+      // 왼쪽 이름 칸은 줄지 않는다(flex:none) — 「3월 3일부터」가 「3월 / 3일부터」로 갈라지지 않게
+      '<li><span style="flex:none">' + esc(달['월']) + '월 수업</span><b>' + (달['수업'] || 0) + '회 (' + 덩이(['출석 ' + (달['출석'] || 0), '지각 ' + (달['지각'] || 0), '결석 ' + (달['결석'] || 0)]) + ')</b></li>' +
+      '<li><span style="flex:none">' + esc(달['월']) + '월 과제</span><b>' + 덩이(['다 함 ' + (달['다함'] || 0), '일부 ' + (달['일부'] || 0), '안 함 ' + (달['안함'] || 0)]) + '</b></li>' +
+      '<li><span style="flex:none">' + 덩이([esc(날말(모['처음'])) + '부터']) + '</span><b>' + 덩이(['수업 ' + (모['수업'] || 0) + '회', '출석 ' + (모['출석'] || 0), '지각 ' + (모['지각'] || 0), '결석 ' + (모['결석'] || 0)]) + '</b></li>' +
       '</ul>' + (칩 ? '<div class="chips" aria-label="최근 수업">' + 칩 + '</div>' : '') +
       '<p class="note">학원 기록 ' + esc(날말(c['기준'])) + ' 기준입니다.</p>', 'attend');
   }
