@@ -7,6 +7,8 @@
    · 화면 글은 학부모에게 쓰는 합쇼체(설계안 8절 1). 남은 날은 폰 날짜로 센다
    · 0.16.1(261127) 시기 셋 — 시험 전(내신) · 시험 끝나고 3주(직후) · 그 밖(방학)을 폰 날짜로 가려 카드 차례를 바꾼다.
      다시 올리지 않아도 날짜가 지나면 저절로 바뀐다. 새 칸(시험.회차 · 시험.끝날 · 학교시험[].회차 · 방학 · 앱.회차)이 없는 옛 값도 그대로 그린다
+   · 0.17.0(261127 기원T 「가독성 좋고 컬러풀하고 입체적으로 · 보카꾹 참고 · 글은 필요한 만큼」) — 판단(시기 · 카드 차례 · 앱 카드 갈래)은
+     그대로 두고 그리는 모양만 바꿨다. 카드마다 제 색과 아이콘 · 큰 숫자 · 막대 · 점으로 보이고 글은 줄였다(출결 최근 수업은 색 점)
 
    그리기(값, 오늘) 는 순수 함수다 — 유닛 시험(node)이 같은 함수를 부른다 */
 var ParentView = (function () {
@@ -16,6 +18,7 @@ var ParentView = (function () {
   var 열쇠꼴 = /^[A-Za-z0-9_-]{22}$/;
   var 칸차례 = [['지문', '지문'], ['핵심', '핵심 문장'], ['서술형', '서술형'], ['어법', '어법'], ['단어', '단어']];
   var 과제말 = { O: '다 함', '△': '일부', X: '안 함' };
+  var 과제꼴 = { O: 'full', '△': 'half', X: 'empty' };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -24,6 +27,7 @@ var ParentView = (function () {
   }
   function 수(x) { return typeof x === 'number' && isFinite(x); }
   function 점(x) { return 수(x) ? (Math.round(x * 10) / 10).toString() : ''; }
+  function 개(x) { return 수(x) ? x : (Number(x) || 0); }
   function 날(s) {   // 'YYYY-MM-DD' → Date(그 날 0시 · 폰 시각)
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
     return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
@@ -53,10 +57,27 @@ var ParentView = (function () {
     if (!시 && !분) return '';
     return (시 ? 시 + '시간 ' : '') + 분 + '분';
   }
-  function 카드(이름, 속, 칸) { return '<section class="card" data-card="' + 칸 + '"><h2>' + esc(이름) + '</h2>' + 속 + '</section>'; }
   function 글만(x) { return typeof x === 'string' ? x.trim() : ''; }
   function 줄들(xs) { return (Array.isArray(xs) ? xs : []).map(글만).filter(Boolean); }
   var 다음시험안내 = '다음 시험 일정은 정해지면 알려 드립니다.';
+
+  /* 카드 머리 아이콘 — 24 칸 · 선 굵기 2 · 글자색을 따른다 */
+  var 아이콘들 = {
+    exam: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    vacation: '<path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+    app: '<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/>',
+    school: '<path d="M7 4h10v4.5a5 5 0 0 1-10 0z"/><path d="M12 13.5V17M8.5 20.5h7M7 6H4.5A2.5 2.5 0 0 0 7 9.2M17 6h2.5A2.5 2.5 0 0 1 17 9.2"/>',
+    mock: '<path d="M4 19.5h16"/><path d="M6 15l4-5 3 3 5-7"/>',
+    attend: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.4l2.6 2.6 4.9-5.2"/>',
+    goal: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>'
+  };
+  function 아이콘(칸) {
+    return '<i class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      (아이콘들[칸] || '') + '</svg></i>';
+  }
+  function 카드(이름, 속, 칸) {
+    return '<section class="card c-' + 칸 + '" data-card="' + 칸 + '"><h2>' + 아이콘(칸) + '<span>' + esc(이름) + '</span></h2>' + 속 + '</section>';
+  }
 
   /* 시기 셋 — 시험날이 안 지났으면 내신, 시험 기간 끝날(없으면 시험날)부터 21일까지 직후, 그 밖(시험 없음 포함)은 방학.
      시험날을 못 읽으면 지금 화면(내신) 그대로 둔다 */
@@ -72,27 +93,46 @@ var ParentView = (function () {
   /* ── 카드마다 ───────────────────────────────────────────── */
   function 머리(v) {
     var 학 = v['학생'] || {};
-    return '<header class="hd"><img class="logo logo-l" src="../img/logo.png" alt="학문당시스템학원 조은희시스템영어" width="260" height="34">' +
-      '<img class="logo logo-d" src="../img/logo-dark.png" alt="" width="260" height="34">' +
-      '<h1>' + esc(학['학교']) + ' ' + esc(학['이름']) + ' 학생</h1>' +
+    return '<header class="hd"><div class="hd-logo"><img class="logo logo-l" src="../img/logo.png" alt="학문당시스템학원 조은희시스템영어" width="260" height="34">' +
+      '<img class="logo logo-d" src="../img/logo-dark.png" alt="" width="260" height="34"></div>' +
+      '<h1><span class="hd-school">' + esc(학['학교']) + '</span> <b>' + esc(학['이름']) + '</b> 학생</h1>' +
       (v['기준날'] ? '<p class="asof">' + esc(날말(v['기준날'])) + ' 기준</p>' : '') + '</header>';
+  }
+
+  // 「선택형 18~19문항 65점」 → [이름, 문항, 점] · 하나라도 못 읽으면 null(그때는 글 그대로)
+  function 배점들(xs) {
+    var r = (Array.isArray(xs) ? xs : []).map(function (t) {
+      var m = /^(\S+)\s+(.*?)\s*(\d+(?:\.\d+)?)점$/.exec(글만(t));
+      return m ? [m[1], m[2], parseFloat(m[3])] : null;
+    });
+    return r.length && r.every(Boolean) && r.every(function (x) { return x[2] > 0; }) ? r : null;
   }
 
   function 시험카드(v, 오늘) {   // 내신 때만 부른다 — 시험이 있고 시험날이 안 지났다
     var s = v['시험'];
     var n = 남은날(s['날'], 오늘);
     var dd = n === null ? '' : '<span class="dday" data-dday="' + n + '">' + (n === 0 ? 'D-day' : 'D-' + n) + '</span>';
-    var 줄 = '';
-    if (s['기간']) 줄 += '<li><span>시험 기간</span><b>' + esc(s['기간']) + '</b></li>';
-    if (수(s['지문합']) && s['지문합'] > 0) 줄 += '<li><span>시험 범위</span><b>' + s['지문합'] + '지문</b></li>';
-    var 범위 = (s['범위'] || []).map(function (x) { return '<span>' + esc(x['이름']) + ' ' + esc(x['지문']) + '</span>'; }).join('');
-    if ((s['배점'] || []).length) 줄 += '<li><span>문항과 배점</span><b>' + s['배점'].map(esc).join('<br>') + '</b></li>';
-    if (s['더함']) 줄 += '<li><span>함께 공부할 자료</span><b>' + esc(s['더함']) + '</b></li>';
-    var 경향 = (s['경향'] || []).length ? '<ul class="rows">' + s['경향'].map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' : '';
+    var 범위 = (s['범위'] || []).map(function (x, i) {
+      return '<span class="t' + (i % 4) + '">' + esc(x['이름']) + ' <b>' + esc(x['지문']) + '</b></span>';
+    }).join('');
+    var 합 = 수(s['지문합']) && s['지문합'] > 0 ? '<p class="total"><b class="num">' + s['지문합'] + '</b>지문</p>' : '';
+    var 배 = 배점들(s['배점']), 배점칸 = '';
+    if (배) {
+      배점칸 = '<div class="split"><div class="split-bar" role="img" aria-label="' + esc(s['배점'].join(', ')) + '">' + 배.map(function (x, i) {
+        return '<i class="s' + (i % 3) + '" style="flex:' + x[2] + ' 1 0"></i>';
+      }).join('') + '</div><ul class="split-key">' + 배.map(function (x, i) {
+        return '<li class="s' + (i % 3) + '"><i></i><b>' + esc(x[0]) + ' ' + 점(x[2]) + '점</b>' + (x[1] ? '<span>' + esc(x[1]) + '</span>' : '') + '</li>';
+      }).join('') + '</ul></div>';
+    } else if ((s['배점'] || []).length) {
+      배점칸 = '<p class="mini"><span>문항과 배점</span>' + s['배점'].map(esc).join('<br>') + '</p>';
+    }
+    var 경향 = (s['경향'] || []).length ? '<div class="tips"><p class="k">학교 시험 특징</p><ul>' + s['경향'].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '';
     return 카드('다가오는 시험',
       '<div class="exam-top"><div><p class="lead">' + esc(s['이름']) + '</p><p class="sub">' + esc(날말(s['날'], true)) + '</p></div>' + dd + '</div>' +
-      (범위 ? '<div class="tags">' + 범위 + '</div>' : '') +
-      (줄 ? '<ul class="rows">' + 줄 + '</ul>' : '') + 경향, 'exam');
+      (합 || 범위 ? '<div class="range">' + 합 + (범위 ? '<div class="tags">' + 범위 + '</div>' : '') + '</div>' : '') +
+      배점칸 +
+      (s['기간'] ? '<p class="mini"><span>시험 기간</span>' + esc(s['기간']) + '</p>' : '') +
+      (s['더함'] ? '<p class="mini"><span>함께 공부할 자료</span>' + esc(s['더함']) + '</p>' : '') + 경향, 'exam');
   }
 
   /* 방학 때 맨 위 — 「요즘 학원 수업」 + 다음 시험. 방학 칸이 없거나 다 비면 지금처럼 「다가오는 시험」에 한 줄만 */
@@ -103,8 +143,8 @@ var ParentView = (function () {
     return 카드('요즘 학원 수업',
       (수업 ? '<p class="lead">' + esc(수업) + '</p>' : '') +
       (기간 ? '<p class="sub">' + esc(기간) + '</p>' : '') +
-      (배움.length ? '<ul class="rows">' + 배움.map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' : '') +
-      '<dl><div class="say" data-next><dt>다음 시험</dt>' +
+      (배움.length ? '<ul class="learn">' + 배움.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+      '<dl><div class="say next" data-next><dt>다음 시험</dt>' +
       (다음.length ? 다음.map(function (x) { return '<dd>' + esc(x) + '</dd>'; }).join('') : '<dd class="empty">' + 다음시험안내 + '</dd>') +
       '</div></dl>', 'vacation');
   }
@@ -117,39 +157,42 @@ var ParentView = (function () {
     var 회차 = Array.isArray(a['회차']) ? a['회차'].map(function (c) { return String(c); }) : null;
     var 막대 = 앱막대(a);
     if (회차 && 회차.some(function (c) { return c.indexOf('방학') >= 0; })) {
-      return 카드('복습 앱 공부 기록', (막대 ? '<p data-app="break">방학 자료 가운데 한 번 이상 확인한 것</p>' + 막대 : '') + 앱숫자(a), 'app');
+      return 카드('복습 앱 공부 기록', (막대 ? '<p class="cap" data-app="break">방학 자료 가운데 한 번 이상 확인한 것</p>' + 막대 : '') + 앱숫자(a), 'app');
     }
     if (때 === '직후') {
-      return 막대 ? 카드('복습 앱 공부 기록', '<p data-app="after">' + esc(글만(s['이름']) || '이번 시험') + ' 준비 때 한 번 이상 확인한 것</p>' + 막대, 'app') : '';
+      return 막대 ? 카드('복습 앱 공부 기록', '<p class="cap" data-app="after">' + esc(글만(s['이름']) || '이번 시험') + ' 준비 때 한 번 이상 확인한 것</p>' + 막대, 'app') : '';
     }
     if (때 === '방학') {
       var 지난회차 = 글만(s['회차']);
       var 새판 = !!회차 && 회차.length > 0 && (!v['시험'] || (!!지난회차 && 회차.indexOf(지난회차) < 0));   // 다음 시험 판이 먼저 올라왔다(시험 정보가 아직 없으면 공개 판이 곧 다음 시험 판이다)
       if (!새판) return 카드('복습 앱 공부 기록', '<p class="empty" data-app="wait">방학 동안 공부할 자료가 앱에 올라오면 이곳에서 공부 기록을 보실 수 있습니다.</p>', 'app');
     }
-    var 위 = 막대 ? '<p>이번 시험 자료 가운데 한 번 이상 확인한 것</p>' + 막대
+    var 위 = 막대 ? '<p class="cap">이번 시험 자료 가운데 한 번 이상 확인한 것</p>' + 막대
       : '<p class="empty">이번 시험 복습 자료가 아직 올라오지 않았습니다.</p>';
     return 카드('복습 앱 공부 기록', 위 + 앱숫자(a), 'app');
   }
 
-  function 앱막대(a) {
+  function 앱막대(a) {   // 다섯 자료가 저마다 제 색 막대 · 오른쪽에 퍼센트를 크게
     var 확인 = a['확인'] || {}, 막대 = '';
-    칸차례.forEach(function (c) {
+    칸차례.forEach(function (c, k) {
       var x = 확인[c[0]];
       if (!x || !수(x[1]) || x[1] <= 0) return;
       var n = 수(x[0]) ? Math.max(0, Math.min(Math.floor(x[0]), x[1])) : 0, 퍼 = Math.round(n / x[1] * 100);
-      막대 += '<div class="meter" data-meter="' + esc(c[0]) + '"><div class="meter-h"><span>' + esc(c[1]) + '</span><b>' + n + ' / ' + x[1] + '</b></div>' +
+      막대 += '<div class="meter m' + k + '" data-meter="' + esc(c[0]) + '"><div class="meter-h"><span>' + esc(c[1]) + '</span>' +
+        '<b><em>' + 퍼 + '%</em><small>' + n + ' / ' + x[1] + '</small></b></div>' +
         '<div class="track" role="img" aria-label="' + esc(c[1]) + ' ' + x[1] + '개 가운데 ' + n + '개"><i style="width:' + 퍼 + '%"></i></div></div>';
     });
-    return 막대;
+    return 막대 ? '<div class="meters">' + 막대 + '</div>' : '';
   }
 
-  function 앱숫자(a) {   // 이번 주 공부한 날 · 앱으로 공부한 시간 · 마지막으로 앱을 연 날
+  function 앱숫자(a) {   // 이번 주 공부한 날(일곱 칸) · 앱으로 공부한 시간 · 마지막으로 앱을 연 날
     var 시간 = 시간말(a['공부초']), 마지막 = 시각날(a['마지막']);
+    var 날수 = 수(a['이번주']) ? a['이번주'] : 0, 칸 = '';
+    for (var i = 0; i < 7; i++) 칸 += '<i' + (i < 날수 ? ' class="on"' : '') + '></i>';
     return '<dl class="stats">' +
-      '<div><dt>이번 주 공부한 날</dt><dd>' + (수(a['이번주']) ? a['이번주'] : 0) + '일</dd></div>' +
-      '<div><dt>앱으로 공부한 시간</dt><dd>' + (시간 ? esc(시간) : '기록 없음') + '</dd></div>' +
-      '<div class="wide"><dt>마지막으로 앱을 연 날</dt><dd>' + (마지막 ? esc(마지막) : '아직 열지 않았습니다') + '</dd></div>' +
+      '<div class="st week"><dt>이번 주 공부한 날</dt><dd><b class="num">' + 날수 + '</b>일<span class="dots" aria-hidden="true">' + 칸 + '</span></dd></div>' +
+      '<div class="st"><dt>앱으로 공부한 시간</dt><dd>' + (시간 ? '<b class="num">' + esc(시간) + '</b>' : '기록 없음') + '</dd></div>' +
+      '<div class="st wide"><dt>마지막으로 앱을 연 날</dt><dd>' + (마지막 ? '<b>' + esc(마지막) + '</b>' : '아직 열지 않았습니다') + '</dd></div>' +
       '</dl>';
   }
 
@@ -162,7 +205,10 @@ var ParentView = (function () {
       : '';
     if (!목록.length && !기다림) return '';
     var 속 = 기다림 + 목록.map(function (x, i) {
-      var 총 = 수(x['총점']) ? '<b class="num">' + 점(x['총점']) + '점 <small>/ ' + 점(x['만점'] || 100) + '점</small></b>' : '<b><small>점수 기록 없음</small></b>';
+      var 만 = x['만점'] || 100, 있음 = 수(x['총점']);
+      var 총 = 있음 ? '<b class="num">' + 점(x['총점']) + '점 <small>/ ' + 점(만) + '점</small></b>' : '<b><small>점수 기록 없음</small></b>';
+      var 띠 = 있음 && 수(만) && 만 > 0
+        ? '<div class="track score-bar" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, x['총점'] / 만 * 100)).toFixed(1) + '%"></i></div>' : '';
       var 면 = (x['면'] || []).map(주소).filter(Boolean), pdf = 주소(x['pdf']);
       var 보기 = 면.length
         ? '<button class="btn full" type="button" data-act="pages" data-i="' + i + '" aria-expanded="false">성적 분석지 보기</button>' +
@@ -170,7 +216,7 @@ var ParentView = (function () {
           면.map(function (u, j) { return '<img alt="성적 분석지 ' + (j + 1) + '면" data-src="' + esc(u) + '" loading="lazy" width="1240" height="1754">'; }).join('') +
           (pdf ? '<a class="btn full" href="' + esc(pdf) + '" target="_blank" rel="noopener noreferrer">PDF로 받기</a>' : '') + '</div>'
         : '';
-      return '<div class="score" data-score="' + i + '"><div class="score-h"><span>' + esc(x['이름']) + '</span>' + 총 + '</div>' + 보기 + '</div>';
+      return '<div class="score" data-score="' + i + '"><div class="score-h"><span>' + esc(x['이름']) + '</span>' + 총 + '</div>' + 띠 + 보기 + '</div>';
     }).join('');
     return 카드('학교 시험 점수', 속, 'school');
   }
@@ -198,6 +244,8 @@ var ParentView = (function () {
       ? '<polyline class="avg" points="' + 회들.map(function (r, i) { return x(i).toFixed(1) + ',' + y(r['반평균']).toFixed(1); }).join(' ') + '"/>' : '';
     var 한점평균 = n === 1 && 수(회들[0]['반평균']) ? '<line class="avg" x1="' + 왼 + '" x2="' + (W - 오) + '" y1="' + y(회들[0]['반평균']).toFixed(1) + '" y2="' + y(회들[0]['반평균']).toFixed(1) + '"/>' : '';
     var 선 = n > 1 ? '<polyline class="ln" points="' + 회들.map(function (r, i) { return x(i).toFixed(1) + ',' + y(r['점수']).toFixed(1); }).join(' ') + '"/>' : '';
+    var 면 = n > 1 ? '<polygon class="area" points="' + x(0).toFixed(1) + ',' + (H - 아래) + ' ' +
+      회들.map(function (r, i) { return x(i).toFixed(1) + ',' + y(r['점수']).toFixed(1); }).join(' ') + ' ' + x(n - 1).toFixed(1) + ',' + (H - 아래) + '"/>' : '';
     // 점수 글이 반 평균 점선에 겹치면 점 아래로 내린다(아래가 가로줄에 닿으면 그대로 위)
     function 글y(r) {
       var py = y(r['점수']), 위y = py - 9;
@@ -206,13 +254,13 @@ var ParentView = (function () {
       return ay > 위y - 13 && ay < py + 2 && py + 17 < H - 아래 - 1 ? py + 17 : 위y;
     }
     var 점들 = 회들.map(function (r, i) {
-      return '<circle class="dot" cx="' + x(i).toFixed(1) + '" cy="' + y(r['점수']).toFixed(1) + '" r="4"/>' +
+      return '<circle class="dot' + (i === n - 1 ? ' last' : '') + '" cx="' + x(i).toFixed(1) + '" cy="' + y(r['점수']).toFixed(1) + '" r="' + (i === n - 1 ? 5 : 4) + '"/>' +
         '<text class="v" x="' + x(i).toFixed(1) + '" y="' + 글y(r).toFixed(1) + '" text-anchor="middle">' + esc(점(r['점수'])) + '</text>' +
         '<text x="' + x(i).toFixed(1) + '" y="' + (두줄 && i % 2 ? H - 4 : 두줄 ? H - 20 : H - 8) + '" text-anchor="' + 끝(i) + '">' + esc(r['이름']) + '</text>';
     }).join('');
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
       esc(회들.map(function (r) { return r['이름'] + ' ' + 점(r['점수']) + '점'; }).join(', ')) + '">' +
-      '<line class="axis" x1="' + 왼 + '" x2="' + (W - 오) + '" y1="' + (H - 아래) + '" y2="' + (H - 아래) + '"/>' +
+      면 + '<line class="axis" x1="' + 왼 + '" x2="' + (W - 오) + '" y1="' + (H - 아래) + '" y2="' + (H - 아래) + '"/>' +
       점선 + 한점평균 + 선 + 점들 + '</svg>';
   }
 
@@ -226,25 +274,38 @@ var ParentView = (function () {
       '<p class="note">학원 실전 모의고사는 학교 시험보다 어렵게 냅니다.</p>', 'mock');
   }
 
-  // 「결석 3」 · 「다 함 6」처럼 이름과 수가 두 줄로 갈라지지 않게 칸 안 띄어쓰기를 붙은 칸(\u00a0)으로 — 줄은 「·」 뒤에서만 바뀐다
-  function 덩이(목록) { return 목록.map(function (s) { return String(s).replace(/ /g, '\u00a0'); }).join('\u00a0· '); }
+  /* 출결 · 과제 — 숫자 셋은 색 띠 하나와 색 점 셈으로, 최근 수업은 날짜 아래 색 점 두 개(출결 · 과제)로 보인다 */
+  function 띠(목록) {   // [[이름, 수, 꼴], …] → 수만큼 너비를 나눠 가진 색 띠
+    if (!목록.some(function (x) { return x[1] > 0; })) return '<div class="stack" aria-hidden="true"></div>';
+    return '<div class="stack" aria-hidden="true">' + 목록.filter(function (x) { return x[1] > 0; }).map(function (x) {
+      return '<i class="' + x[2] + '" style="flex:' + x[1] + ' 1 0"></i>';
+    }).join('') + '</div>';
+  }
+  function 셈(목록) {
+    return '<p class="counts">' + 목록.map(function (x) { return '<span class="' + x[2] + '"><i></i>' + esc(x[0]) + ' <b>' + x[1] + '</b></span>'; }).join('') + '</p>';
+  }
 
   function 출결카드(v) {
     var c = v['출결'];
     if (!c) return '';
     var 달 = c['달'] || {}, 모 = c['모음'] || {};
-    var 칩 = (c['최근'] || []).map(function (r) {
-      var 출 = r['출결'] || '', 과 = 과제말[r['과제']] || '';
-      return '<div class="chip"><b>' + esc(짧은날(r['날'])) + '</b><span class="' + (출 === '지각' ? 'late' : 출 === '결석' ? 'miss' : '') + '">' + esc(출 || '-') + '</span><br>' +
-        '<span>' + (과 ? '과제 ' + esc(과) : '과제 -') + '</span></div>';
+    var 달출 = [['출석', 개(달['출석']), 'ok'], ['지각', 개(달['지각']), 'late'], ['결석', 개(달['결석']), 'miss']];
+    var 달과 = [['다 함', 개(달['다함']), 'ok'], ['일부', 개(달['일부']), 'late'], ['안 함', 개(달['안함']), 'miss']];
+    var 모출 = [['출석', 개(모['출석']), 'ok'], ['지각', 개(모['지각']), 'late'], ['결석', 개(모['결석']), 'miss']];
+    var 날들 = (c['최근'] || []).slice().reverse().map(function (r) {   // 왼쪽이 오래된 날 · 오른쪽 끝이 가장 최근
+      var 출 = r['출결'] || '', 꼴 = 출 === '출석' ? 'ok' : 출 === '지각' ? 'late' : 출 === '결석' ? 'miss' : 'na';
+      return '<li aria-label="' + esc(짧은날(r['날']) + ' ' + (출 || '출결 기록 없음') + ' · 과제 ' + (과제말[r['과제']] || '기록 없음')) + '">' +
+        '<span class="d">' + esc(짧은날(r['날'])) + '</span><i class="att ' + 꼴 + '"></i><i class="hw ' + (과제꼴[r['과제']] || 'na') + '"></i></li>';
     }).join('');
     return 카드('학원 출결 · 과제',
-      '<ul class="rows" style="margin-top:0;border-top:0">' +
-      // 왼쪽 이름 칸은 줄지 않는다(flex:none) — 「3월 3일부터」가 「3월 / 3일부터」로 갈라지지 않게
-      '<li><span style="flex:none">' + esc(달['월']) + '월 수업</span><b>' + (달['수업'] || 0) + '회 (' + 덩이(['출석 ' + (달['출석'] || 0), '지각 ' + (달['지각'] || 0), '결석 ' + (달['결석'] || 0)]) + ')</b></li>' +
-      '<li><span style="flex:none">' + esc(달['월']) + '월 과제</span><b>' + 덩이(['다 함 ' + (달['다함'] || 0), '일부 ' + (달['일부'] || 0), '안 함 ' + (달['안함'] || 0)]) + '</b></li>' +
-      '<li><span style="flex:none">' + 덩이([esc(날말(모['처음'])) + '부터']) + '</span><b>' + 덩이(['수업 ' + (모['수업'] || 0) + '회', '출석 ' + (모['출석'] || 0), '지각 ' + (모['지각'] || 0), '결석 ' + (모['결석'] || 0)]) + '</b></li>' +
-      '</ul>' + (칩 ? '<div class="chips" aria-label="최근 수업">' + 칩 + '</div>' : '') +
+      '<div class="att-grid">' +
+      '<div class="box"><p class="k">' + esc(달['월']) + '월 수업</p><p class="big"><b class="num">' + 개(달['수업']) + '</b>회</p>' + 띠(달출) + 셈(달출) + '</div>' +
+      '<div class="box"><p class="k">' + esc(달['월']) + '월 과제</p><p class="big"><b class="num">' + 개(달['다함']) + '</b>번 다 함</p>' + 띠(달과) + 셈(달과) + '</div>' +
+      '</div>' +
+      (날들 ? '<div class="recent"><p class="k">최근 수업</p><ol class="days">' + 날들 + '</ol>' +
+        '<p class="key"><span><i class="att ok"></i>출석</span><span><i class="att late"></i>지각</span><span><i class="att miss"></i>결석</span>' +
+        '<span><i class="hw full"></i>과제 다 함</span><span><i class="hw half"></i>일부</span><span><i class="hw empty"></i>안 함</span></p></div>' : '') +
+      '<div class="since"><p class="k">' + esc(날말(모['처음'])) + '부터 <b>' + 개(모['수업']) + '회</b></p>' + 띠(모출) + 셈(모출) + '</div>' +
       '<p class="note">학원 기록 ' + esc(날말(c['기준'])) + ' 기준입니다.</p>', 'attend');
   }
 
@@ -252,8 +313,8 @@ var ParentView = (function () {
     var 목 = v['목표'] || '', 말 = v['한마디'] || '';
     if (!목 && !말) return '';
     return 카드('목표와 선생님 한마디', '<dl>' +
-      (목 ? '<div class="say"><dt>학생이 정한 목표</dt><dd>' + esc(목) + '</dd></div>' : '') +
-      (말 ? '<div class="say"><dt>선생님 한마디</dt><dd>' + esc(말) + '</dd></div>' : '') + '</dl>', 'goal');
+      (목 ? '<div class="say goal"><dt>학생이 정한 목표</dt><dd>' + esc(목) + '</dd></div>' : '') +
+      (말 ? '<div class="say talk"><dt>선생님 한마디</dt><dd>' + esc(말) + '</dd></div>' : '') + '</dl>', 'goal');
   }
 
   function 꼬리(테마) {
@@ -294,7 +355,7 @@ if (typeof module !== 'undefined' && module.exports) {
       var t = 테마() === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', t);
       var m = document.querySelector('meta[name="theme-color"]'), c = document.querySelector('meta[name="color-scheme"]');
-      if (m) m.content = t === 'dark' ? '#0A0A0C' : '#EFEFF3';
+      if (m) m.content = t === 'dark' ? '#17120D' : '#FDFAF2';
       if (c) c.content = t;
       try { localStorage.setItem('upgrade-parent-theme', t); } catch (e) { /* 폰에 못 적으면 이번만 */ }
       var b = document.querySelector('[data-act="theme"]');
